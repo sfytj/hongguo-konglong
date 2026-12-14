@@ -81,25 +81,16 @@ class DramaCover extends StatelessWidget {
     final blurred =
         CoverBlurScope.of(context)?.blurs(drama, explore: exploreBlur) ?? false;
     if (blurred) {
-      image = FittedBox(
-        fit: BoxFit.cover,
-        child: SizedBox(
-          width: 96,
-          height: 144,
-          child: RepaintBoundary(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(
-                sigmaX: 8,
-                sigmaY: 8,
-                tileMode: TileMode.clamp,
-              ),
-              child: image,
-            ),
-          ),
+      image = ImageFiltered(
+        imageFilter: ImageFilter.blur(
+          sigmaX: 16,
+          sigmaY: 16,
+          tileMode: TileMode.clamp,
         ),
+        child: image,
       );
     }
-    return ClipRSuperellipse(
+    return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: Stack(
         fit: StackFit.expand,
@@ -217,8 +208,6 @@ class _CoverImageState extends State<CoverImage>
   CoverAsset? _direct;
   AnimationController? _fadeController;
   CurvedAnimation? _fadeOpacity;
-  final _opacityProxy = ProxyAnimation(kAlwaysCompleteAnimation);
-  Duration _fadeDuration = Motion.medium;
   bool _asyncDecoding = false;
   bool _fadeComplete = false;
   int _revision = 0;
@@ -237,12 +226,6 @@ class _CoverImageState extends State<CoverImage>
       _metadataChanged,
     );
     _load();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _fadeDuration = Motion.of(context, Motion.medium);
   }
 
   @override
@@ -273,7 +256,6 @@ class _CoverImageState extends State<CoverImage>
   }
 
   void _resetFade() {
-    _opacityProxy.parent = kAlwaysCompleteAnimation;
     _fadeOpacity?.dispose();
     _fadeOpacity = null;
     _fadeController?.dispose();
@@ -284,22 +266,18 @@ class _CoverImageState extends State<CoverImage>
 
   void _startFade() {
     if (_fadeComplete || _fadeController != null) return;
-    if (_fadeDuration == Duration.zero) {
+    final duration = Motion.of(context, Motion.medium);
+    if (duration == Duration.zero) {
       _fadeComplete = true;
       return;
     }
     final controller = _fadeController = AnimationController(
       vsync: this,
-      duration: _fadeDuration,
+      duration: duration,
     );
-    final opacity = _fadeOpacity = CurvedAnimation(
-      parent: controller,
-      curve: Motion.standard,
-    );
-    _opacityProxy.parent = opacity;
+    _fadeOpacity = CurvedAnimation(parent: controller, curve: Motion.standard);
     controller.addStatusListener((status) {
       if (status != AnimationStatus.completed) return;
-      _opacityProxy.parent = kAlwaysCompleteAnimation;
       _fadeOpacity?.dispose();
       _fadeOpacity = null;
       _fadeController?.dispose();
@@ -385,7 +363,6 @@ class _CoverImageState extends State<CoverImage>
     setState(() {
       _request = null;
       _direct = null;
-      _resetFade();
       _failed = _retryOnFailure = false;
       _failedAsset = null;
       _asset = widget.repository.cover(
@@ -440,8 +417,11 @@ class _CoverImageState extends State<CoverImage>
     }
     if (!_asyncDecoding) return child;
     if (_fadeController == null) {
-      _startFade();
-      if (_fadeComplete) return child;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_fadeComplete && _fadeController == null) {
+          setState(_startFade);
+        }
+      });
     }
     return Stack(fit: StackFit.expand, children: [widget.placeholder, child]);
   }
@@ -462,7 +442,10 @@ class _CoverImageState extends State<CoverImage>
   }
 
   Widget _image(CoverAsset asset) {
-    final opacity = _fadeComplete ? null : _opacityProxy;
+    final opacity = _fadeComplete
+        ? null
+        : _fadeOpacity ??
+              (_asyncDecoding ? const AlwaysStoppedAnimation<double>(0) : null);
     if (asset.bytes case final bytes?) {
       return Image.memory(
         bytes,

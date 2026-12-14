@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app_language.dart';
-import '../../page_animation.dart';
 import '../app_scope.dart';
-import '../shell/page_transition.dart';
+import '../theme/app_theme.dart';
 import '../theme/motion.dart';
-import 'bar_button.dart';
 import 'choice_panel.dart';
 import 'focus_ring.dart';
 
@@ -15,13 +13,10 @@ class CategoryTabs<T> extends StatefulWidget {
     required this.options,
     required this.selected,
     required this.onSelected,
-    this.startInset = 0,
     this.onShowAll,
     this.pager,
   });
-  static const phoneHeight = 48.0;
   final List<ChoiceOption<T>> options;
-  final double startInset;
   final T selected;
   final PageController? pager;
   final ValueChanged<T> onSelected;
@@ -34,27 +29,11 @@ class CategoryTabs<T> extends StatefulWidget {
 class _CategoryTabsState<T> extends State<CategoryTabs<T>> {
   final _scroll = ScrollController();
   final _keys = <T, GlobalKey>{};
-  final _row = GlobalKey();
-  bool _overflows = false;
-  bool _bridgeJump = false;
-
-  Duration get _duration => PageAnimationScope.of(context) == PageAnimation.none
-      ? Duration.zero
-      : Motion.of(context, Motion.medium);
 
   @override
   void didUpdateWidget(covariant CategoryTabs<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.pager != widget.pager) _bridgeJump = false;
     if (oldWidget.selected != widget.selected) {
-      final pager = widget.pager;
-      final to = widget.options.indexWhere((o) => o.value == widget.selected);
-      _bridgeJump =
-          pager != null &&
-          pager == oldWidget.pager &&
-          pager.positions.length == 1 &&
-          pager.position.hasContentDimensions &&
-          ((pager.page ?? to.toDouble()) - to).abs() > 1;
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
   }
@@ -66,204 +45,209 @@ class _CategoryTabsState<T> extends State<CategoryTabs<T>> {
   }
 
   void _reveal() {
-    final target = _keys[widget.selected]?.currentContext;
-    if (target == null || !mounted) return;
+    final context = _keys[widget.selected]?.currentContext;
+    if (context == null || !mounted) return;
     Scrollable.ensureVisible(
-      target,
+      context,
       alignment: 0.5,
-      duration: _duration,
-      curve: Curves.easeOutCubic,
+      duration: Motion.of(context, Motion.medium),
+      curve: Motion.standard,
     );
-  }
-
-  bool _metricsChanged(ScrollMetricsNotification notification) {
-    final overflows = notification.metrics.maxScrollExtent > 0;
-    if (overflows != _overflows) setState(() => _overflows = overflows);
-    return false;
   }
 
   @override
   Widget build(BuildContext context) {
     final form = AppScope.formFactorOf(context);
+    final television = form == FormFactor.television;
     final colors = Theme.of(context).colorScheme;
-    final (height, fontSize, padding, fade) = switch (form) {
-      FormFactor.phone => (CategoryTabs.phoneHeight, 16.0, 12.0, 26.0),
-      FormFactor.pad || FormFactor.window => (48.0, 15.0, 14.0, 32.0),
-      FormFactor.television => (44.0, 16.0, 16.0, 48.0),
-    };
     _keys.removeWhere(
       (value, _) => !widget.options.any((option) => option.value == value),
     );
-    final tabKeys = [
-      for (final option in widget.options)
-        _keys.putIfAbsent(option.value, GlobalKey.new),
-    ];
-    final television = form == FormFactor.television;
-    final selected = widget.options.indexWhere(
-      (o) => o.value == widget.selected,
-    );
-    final duration = _duration;
-    final slide = widget.pager == null
-        ? duration
-        : _bridgeJump && duration != Duration.zero
-        ? PageMotion.nonlinearDuration
-        : Duration.zero;
-    final showAll = switch (widget.onShowAll) {
-      final onShowAll? when _overflows => Padding(
-        padding: EdgeInsets.only(right: television ? 10 : 0),
-        child: Builder(
-          builder: (anchor) => BarButton(
-            icon: Icons.grid_view_rounded,
-            appearance: television
-                ? BarAppearance.standard
-                : BarAppearance.plain,
-            tooltip: tr('全部分类'),
-            onPressed: () => onShowAll(anchor),
-          ),
-        ),
+    var shown = widget.options;
+    if (!television && shown.length > 12) {
+      shown = shown.take(12).toList();
+      final selected = widget.options.indexWhere(
+        (option) => option.value == widget.selected,
+      );
+      if (selected >= 12) {
+        shown = [...widget.options.take(11), widget.options[selected]];
+      }
+    }
+    Widget chip(ChoiceOption<T> option) => KeyedSubtree(
+      key: _keys.putIfAbsent(option.value, GlobalKey.new),
+      child: _TabChip(
+        label: option.label,
+        selected: option.value == widget.selected,
+        fontSize: television ? 15 : 14,
+        onTap: () => widget.onSelected(option.value),
       ),
-      _ => null,
-    };
-    return SizedBox(
-      height: height,
-      child: Row(
-        children: [
-          if (television) ?showAll,
-          Expanded(
-            child: Stack(
-              children: [
-                NotificationListener<ScrollMetricsNotification>(
-                  onNotification: _metricsChanged,
-                  child: SingleChildScrollView(
-                    controller: _scroll,
-                    scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.only(
-                      left: (widget.startInset - padding).clamp(
-                        0.0,
-                        double.infinity,
+    );
+    final showAll = switch (widget.onShowAll) {
+      final onShowAll? => Builder(
+        builder: (anchor) => television
+            ? _TabChip(
+                label: tr('全部分类'),
+                icon: Icons.apps_rounded,
+                selected: false,
+                fontSize: 15,
+                onTap: () => onShowAll(anchor),
+              )
+            : Tooltip(
+                message: tr('全部分类'),
+                child: FocusRing(
+                  radius: Dino.pill,
+                  child: Material(
+                    color: colors.surfaceContainer,
+                    shape: StadiumBorder(
+                      side: BorderSide(
+                        color: colors.outlineVariant,
+                        width: 1.5,
                       ),
-                      right: television ? 0 : 4,
                     ),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: selected.toDouble()),
-                      duration: slide,
-                      curve: Motion.standard,
-                      builder: (context, index, child) => CustomPaint(
-                        key: _row,
-                        foregroundPainter: _TabUnderline(
-                          pager: index == selected ? widget.pager : null,
-                          row: _row,
-                          tabs: tabKeys,
-                          index: index,
-                          padding: padding,
-                          color: colors.primary,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onShowAll(anchor),
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Icon(
+                          Icons.apps_rounded,
+                          size: 18,
+                          color: colors.onSurfaceVariant,
                         ),
-                        child: child,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (index, option) in widget.options.indexed)
-                            KeyedSubtree(
-                              key: tabKeys[index],
-                              child: _Tab(
-                                label: option.label,
-                                selected: option.value == widget.selected,
-                                duration: duration,
-                                fontSize: fontSize,
-                                padding: padding,
-                                onTap: () => widget.onSelected(option.value),
-                              ),
-                            ),
-                        ],
                       ),
                     ),
                   ),
                 ),
-                if (_overflows)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    width: fade,
-                    child: IgnorePointer(
-                      child: ListenableBuilder(
-                        listenable: _scroll,
-                        builder: (context, child) =>
-                            _scroll.hasClients &&
-                                _scroll.position.hasContentDimensions &&
-                                _scroll.position.extentAfter <= 0
-                            ? const SizedBox.shrink()
-                            : child!,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                colors.surface.withValues(alpha: 0),
-                                colors.surface,
-                              ],
-                            ),
-                          ),
-                        ),
+              ),
+      ),
+      _ => null,
+    };
+    return SizedBox(
+      height: television ? 52 : 54,
+      child: Row(
+        children: [
+          if (television)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: showAll,
+            ),
+          Expanded(
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => LinearGradient(
+                colors: const [Colors.white, Colors.white, Colors.transparent],
+                stops: [
+                  0,
+                  (bounds.width - 14).clamp(0, bounds.width) / bounds.width,
+                  1,
+                ],
+              ).createShader(bounds),
+              child: SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.fromLTRB(
+                  form == FormFactor.phone ? 16 : 0,
+                  6,
+                  24,
+                  8,
+                ),
+                child: Row(
+                  children: [
+                    for (final option in shown)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: chip(option),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
-          if (!television) ?showAll,
+          if (!television)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: showAll,
+            ),
         ],
       ),
     );
   }
 }
 
-class _Tab extends StatelessWidget {
-  const _Tab({
+class _TabChip extends StatelessWidget {
+  const _TabChip({
     required this.label,
     required this.selected,
-    required this.duration,
     required this.fontSize,
-    required this.padding,
     required this.onTap,
+    this.icon,
   });
   final String label;
   final bool selected;
-  final Duration duration;
   final double fontSize;
-  final double padding;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final duration = Motion.of(context, Motion.medium);
+    final color = selected ? colors.onPrimaryContainer : colors.onSurfaceVariant;
     return Semantics(
       selected: selected,
+      button: true,
       child: FocusRing(
-        radius: 8,
-        offset: -3,
-        child: InkWell(
-          onTap: onTap,
-          focusColor: Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: padding),
-            child: Center(
-              child: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(
-                  end: selected ? colors.primary : colors.onSurfaceVariant,
+        radius: Dino.pill,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(Dino.pill),
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Motion.standard,
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: selected
+                    ? colors.primaryContainer
+                    : colors.surfaceContainer,
+                borderRadius: BorderRadius.circular(Dino.pill),
+                border: Border.all(
+                  color: selected
+                      ? colors.primary.withValues(alpha: 0.35)
+                      : colors.outlineVariant,
+                  width: 1.5,
                 ),
-                duration: duration,
-                curve: Curves.easeInOutCubic,
-                builder: (context, color, _) => Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w600,
-                    color: color,
+                boxShadow: selected || dark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: Dino.ink.withValues(alpha: 0.05),
+                          offset: const Offset(0, 2),
+                          blurRadius: 0,
+                        ),
+                      ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon case final icon?) ...[
+                    Icon(icon, size: 16, color: color),
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: fontSize,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      height: 1.2,
+                      color: color,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -271,68 +255,4 @@ class _Tab extends StatelessWidget {
       ),
     );
   }
-}
-
-class _TabUnderline extends CustomPainter {
-  _TabUnderline({
-    required this.pager,
-    required this.row,
-    required this.tabs,
-    required this.index,
-    required this.padding,
-    required this.color,
-  }) : super(repaint: pager);
-
-  final PageController? pager;
-  final GlobalKey row;
-  final List<GlobalKey> tabs;
-  final double index;
-  final double padding;
-  final Color color;
-
-  Rect? _rect(int i, double height) {
-    final tab = tabs[i].currentContext?.findRenderObject();
-    final parent = row.currentContext?.findRenderObject();
-    if (tab is! RenderBox || parent is! RenderBox || !tab.hasSize) return null;
-    final center = tab.localToGlobal(
-      Offset(tab.size.width / 2, height - 5.5),
-      ancestor: parent,
-    );
-    final textWidth = tab.size.width - padding * 2;
-    return Rect.fromCenter(
-      center: center,
-      width: (textWidth * .6).clamp(22.0, 40.0),
-      height: 3,
-    );
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (tabs.isEmpty || index < 0) return;
-    final controller = pager;
-    final page =
-        controller != null &&
-            controller.positions.length == 1 &&
-            controller.position.hasContentDimensions
-        ? controller.page ?? index
-        : index;
-    final value = page.clamp(0.0, tabs.length - 1.0);
-    final low = value.floor();
-    final from = _rect(low, size.height);
-    if (from == null) return;
-    final to = low == value ? from : _rect(low + 1, size.height) ?? from;
-    final rect = Rect.lerp(from, to, value - low)!;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(1.5)),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TabUnderline oldDelegate) =>
-      oldDelegate.pager != pager ||
-      oldDelegate.index != index ||
-      oldDelegate.padding != padding ||
-      oldDelegate.color != color ||
-      oldDelegate.tabs != tabs;
 }

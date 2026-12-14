@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
 import 'focus_ring.dart';
 
 class GroupCard extends StatelessWidget {
@@ -8,15 +7,28 @@ class GroupCard extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainer,
-    shape: smoothShape(AppRadius.card),
-    clipBehavior: Clip.antiAlias,
-    child: ListTileTheme.merge(
-      titleTextStyle: Theme.of(context).textTheme.titleSmall,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.outlineVariant, width: 1.6),
+        boxShadow: dark
+            ? null
+            : [
+                BoxShadow(
+                  color: const Color(0xFF1B3A2F).withValues(alpha: 0.06),
+                  offset: const Offset(0, 3),
+                  blurRadius: 0,
+                ),
+              ],
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(children: children),
-    ),
-  );
+    );
+  }
 }
 
 class SettingsTile extends StatelessWidget {
@@ -50,18 +62,18 @@ class SettingsTile extends StatelessWidget {
         leading: icon == null
             ? null
             : Container(
-                width: 40,
-                height: 40,
-                decoration: ShapeDecoration(
-                  color: colors.surfaceContainerHighest,
-                  shape: smoothShape(AppRadius.control),
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, size: 21, color: colors.onSurfaceVariant),
+                child: Icon(icon, size: 21, color: colors.primary),
               ),
-        titleTextStyle:
-            ListTileTheme.of(context).titleTextStyle ??
-            Theme.of(context).textTheme.titleSmall,
-        title: Text(title),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
         subtitle: subtitle == null ? null : Text(subtitle!),
         trailing:
             trailing ??
@@ -114,7 +126,14 @@ class SectionHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.3,
+                ),
+              ),
             ),
           ),
           if (action != null)

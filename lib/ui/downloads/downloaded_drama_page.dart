@@ -1210,14 +1210,14 @@ class _EpisodeCard extends StatelessWidget {
       ].join(tr('，')),
       excludeSemantics: true,
       child: FocusRing(
-        radius: 14,
+        radius: 18,
         child: Material(
           color: colors.surfaceContainer,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(18),
             side: selected == true
                 ? BorderSide(color: colors.primary, width: 2)
-                : BorderSide.none,
+                : BorderSide(color: colors.outlineVariant, width: 1.4),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

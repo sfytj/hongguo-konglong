@@ -17,6 +17,7 @@ var _checked = false;
 const _manualCooldown = Duration(seconds: 30);
 DateTime? _lastManualCheck;
 AppUpdate? _lastManualUpdate;
+const _remoteUpdates = bool.fromEnvironment('ENABLE_REMOTE_UPDATES');
 
 enum _UpdateChoice { mute, skip, dismiss, download, mirrorDownload }
 
@@ -29,13 +30,6 @@ void startBackgroundStartupTasks(BuildContext context, LocalStore store) {
       (_) => const SourceUpdateResult(),
     ),
   );
-  if (store.shareUsage) {
-    unawaited(
-      currentAppVersion()
-          .then((current) => repository.reportUsage(current))
-          .catchError((_) {}),
-    );
-  }
 }
 
 Future<void> runStartupChecks(
@@ -44,6 +38,7 @@ Future<void> runStartupChecks(
   bool checkModules = true,
 }) async {
   startBackgroundStartupTasks(context, store);
+  if (!_remoteUpdates) return;
   await _checkAppUpdateAtStartup(context, store);
   if (checkModules && context.mounted) {
     await checkModuleUpdatesAtStartup(context, store);

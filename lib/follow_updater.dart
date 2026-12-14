@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import 'core_bridge.dart';
 import 'follow_list.dart';
@@ -90,7 +90,10 @@ class FollowUpdater extends ChangeNotifier {
     store.addListener(_onStoreChanged);
     _listening = true;
     _timer = Timer(startDelay, () {
-      _timer = Timer.periodic(interval, (_) => _tick());
+      _timer = Timer.periodic(interval, (_) {
+        if (_inBackground) return;
+        _tick();
+      });
       _tick();
     });
   }
@@ -133,6 +136,13 @@ class FollowUpdater extends ChangeNotifier {
     });
     _seenFavoriteIds = ids;
     if (addedUnseeded) trigger(delay: seedDelay);
+  }
+
+  bool get _inBackground {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    return lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.detached;
   }
 
   void _tick() {

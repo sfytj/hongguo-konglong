@@ -92,6 +92,7 @@ class DanmakuSettings extends StatelessWidget {
 
   Widget _scaleTile() => SliderTile(
     title: tr('字号'),
+    subtitle: tr('相对默认字号的比例'),
     value: _scale,
     min: danmakuScaleMin,
     max: danmakuScaleMax,
@@ -104,6 +105,7 @@ class DanmakuSettings extends StatelessWidget {
 
   Widget _opacityTile() => SliderTile(
     title: tr('透明度'),
+    subtitle: tr('调低后弹幕更透，不挡画面'),
     value: _opacity,
     min: .1,
     max: 1,
@@ -116,6 +118,7 @@ class DanmakuSettings extends StatelessWidget {
 
   Widget _strokeTile() => SliderTile(
     title: tr('描边'),
+    subtitle: _stroke == 0 ? tr('关闭') : tr('描边越粗字越突出'),
     value: _stroke,
     min: danmakuStrokeMin,
     max: danmakuStrokeMax,
@@ -128,6 +131,7 @@ class DanmakuSettings extends StatelessWidget {
 
   Widget _shadowTile() => SliderTile(
     title: tr('阴影'),
+    subtitle: _shadow == 0 ? tr('关闭') : tr('阴影越浓字越清晰'),
     value: _shadow,
     min: danmakuShadowMin,
     max: danmakuShadowMax,
@@ -140,6 +144,7 @@ class DanmakuSettings extends StatelessWidget {
 
   Widget _speedTile() => SliderTile(
     title: tr('滚动速度'),
+    subtitle: tr('弹幕划过屏幕的快慢'),
     value: _preferences.danmakuSpeed,
     min: danmakuSpeedMin,
     max: danmakuSpeedMax,
@@ -225,6 +230,7 @@ class DanmakuSettings extends StatelessWidget {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(tr('加粗')),
+          subtitle: Text(tr('加粗的字在亮背景上更清楚')),
           value: preferences.danmakuBold,
           onChanged: (value) => _apply(
             () => session?.setDanmakuBold(value) ?? _asyncSave(bold: value),
@@ -237,8 +243,8 @@ class DanmakuSettings extends StatelessWidget {
         _section(context, tr('合并重复')),
         Text(
           preferences.danmakuMerge == DanmakuMerge.off
-              ? tr('每条弹幕单独滚动')
-              : tr('相近时间的相同弹幕合为一条并计数'),
+              ? tr('关闭时每条弹幕单独滚动。')
+              : tr('时间相近、文字完全相同的弹幕并成一条，后面标上出现的次数。'),
           style: TextStyle(fontSize: 13, height: 1.4, color: label.color),
         ),
         Padding(
@@ -287,7 +293,7 @@ class DanmakuSettings extends StatelessWidget {
         _section(context, tr('屏蔽词')),
         Text(
           preferences.danmakuWords.isEmpty
-              ? tr('含屏蔽词的弹幕将不显示')
+              ? tr('没有屏蔽词，含屏蔽词的弹幕会直接不显示。')
               : tr('已屏蔽 {0} 个词：{1}', [
                   preferences.danmakuWords.length,
                   preferences.danmakuWords.join(tr('、')),

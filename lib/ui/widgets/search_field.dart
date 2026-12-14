@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../native_text_input.dart';
 import '../app_scope.dart';
-import '../theme/app_theme.dart';
 import 'letter_keyboard.dart';
 
 class SearchField extends StatelessWidget {
@@ -15,7 +14,7 @@ class SearchField extends StatelessWidget {
     this.focusNode,
     this.onChanged,
     this.autofocus = false,
-    this.height = 44,
+    this.height = 40,
     this.letterKeyboard = false,
     this.matches,
   });
@@ -30,20 +29,25 @@ class SearchField extends StatelessWidget {
   final TitleMatches? matches;
 
   InputDecoration _decoration(ColorScheme colors) {
+    final radius = BorderRadius.circular(height / 2);
     return InputDecoration(
       hintText: hint,
       isDense: true,
       filled: true,
-      fillColor: colors.surfaceContainer,
+      fillColor: colors.surfaceContainerHigh,
       contentPadding: EdgeInsets.zero,
       prefixIcon: Icon(
         Icons.search_rounded,
         size: 20,
         color: colors.onSurfaceVariant,
       ),
-      border: const SmoothInputBorder(borderSide: BorderSide.none),
-      focusedBorder: SmoothInputBorder(
-        borderSide: BorderSide(color: colors.primary, width: 1.5),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: colors.primary, width: 2),
       ),
     );
   }
@@ -162,7 +166,7 @@ class _TelevisionSearchFieldState extends State<_TelevisionSearchField> {
       focusNode: _focus,
       autofocus: widget.autofocus,
       focusColor: Colors.transparent,
-      customBorder: smoothShape(AppRadius.control),
+      customBorder: const StadiumBorder(),
       onTap: _open,
       child: InputDecorator(
         decoration: widget.decoration,

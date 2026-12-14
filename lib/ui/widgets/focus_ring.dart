@@ -562,9 +562,9 @@ class FocusPill extends StatelessWidget {
               shape: const StadiumBorder(),
               color: focused
                   ? colors.primary
-                  : colors.secondaryContainer.withValues(
-                      alpha: selected ? 1 : 0,
-                    ),
+                  : selected
+                  ? colors.primaryContainer
+                  : Colors.transparent,
             ),
             child: Material(
               type: MaterialType.transparency,
@@ -576,7 +576,7 @@ class FocusPill extends StatelessWidget {
                   color: focused
                       ? colors.onPrimary
                       : selected
-                      ? colors.onSecondaryContainer
+                      ? colors.onPrimaryContainer
                       : style.color,
                 ),
                 child: child!,

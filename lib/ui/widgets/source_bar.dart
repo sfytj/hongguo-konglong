@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_language.dart';
 import '../app_scope.dart';
-import 'bar_button.dart';
-import 'page_header.dart';
+import '../theme/dino.dart';
 import 'search_field.dart';
 
 class SourceBar extends StatelessWidget {
@@ -34,50 +33,63 @@ class SourceBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final form = AppScope.formFactorOf(context);
-    final television = form == FormFactor.television;
     final hint = tr('在 {0} 中搜索', [source]);
-    final switcher = Builder(
-      builder: (anchor) => BarButton(
-        appearance: television ? BarAppearance.standard : BarAppearance.plain,
-        icon: Icons.public_rounded,
-        tooltip: tr('切换站源'),
-        onPressed: () => onSwitchSource(anchor),
-      ),
+    final switcher = _SourcePill(
+      source: source,
+      onTap: (anchor) => onSwitchSource(anchor),
     );
-    final search = BarButton(
-      appearance: television ? BarAppearance.standard : BarAppearance.accent,
+    final search = DinoStickerButton(
       icon: Icons.search_rounded,
       tooltip: hint,
       onPressed: onOpenSearch,
+      filled: true,
     );
     return switch (form) {
-      FormFactor.phone || FormFactor.pad => PageHeader(
-        title: source,
-        actions: [
-          ...leading,
-          switcher,
-          const SizedBox(width: 6),
-          search,
-          ...actions,
-        ],
+      FormFactor.phone => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
+        child: Row(
+          children: [
+            const DinoLogo(size: 42),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: DinoWordmark(size: 20, tagline: false),
+            ),
+            ...leading,
+            const SizedBox(width: 4),
+            switcher,
+            const SizedBox(width: 8),
+            search,
+            ...actions,
+          ],
+        ),
       ),
-      FormFactor.window => PageHeader(
-        title: source,
-        actions: [
-          ...leading,
-          switcher,
-          const SizedBox(width: 4),
-          _RecentSearchField(
-            width: AppScope.wideSearchOf(context) ? 320 : 240,
-            hint: hint,
-            controller: searchController,
-            recent: recentSearches,
-            onSubmitted: onSearchSubmitted,
-            onForget: onForgetSearch,
-          ),
-          const SizedBox(width: 4),
-          ...actions,
-        ],
+      FormFactor.pad || FormFactor.window => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+        child: Row(
+          children: [
+            SizedBox(
+              width: (MediaQuery.sizeOf(context).width * 0.45).clamp(
+                280.0,
+                520.0,
+              ),
+              child: _RecentSearchField(
+                width: (MediaQuery.sizeOf(context).width * 0.45).clamp(
+                  280.0,
+                  520.0,
+                ),
+                hint: hint,
+                controller: searchController,
+                recent: recentSearches,
+                onSubmitted: onSearchSubmitted,
+                onForget: onForgetSearch,
+              ),
+            ),
+            const Spacer(),
+            switcher,
+            ...leading,
+            ...actions,
+          ],
+        ),
       ),
       FormFactor.television => SizedBox(
         height: 48,
@@ -97,6 +109,54 @@ class SourceBar extends StatelessWidget {
         ),
       ),
     };
+  }
+}
+
+class _SourcePill extends StatelessWidget {
+  const _SourcePill({required this.source, required this.onTap});
+  final String source;
+  final ValueChanged<BuildContext> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Builder(
+      builder: (anchor) => Material(
+        color: colors.primaryContainer,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onTap(anchor),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.eco_rounded,
+                  size: 16,
+                  color: colors.onPrimaryContainer,
+                ),
+                const SizedBox(width: 5),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 96),
+                  child: Text(
+                    source,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -14,8 +14,6 @@ import '../background_playback.dart';
 import '../content_translation.dart';
 import '../core_bridge.dart';
 import '../local_store.dart';
-import '../page_animation.dart';
-import 'shell/page_transition.dart';
 import '../theme_color.dart';
 import '../webdav_sync.dart';
 import 'app_scope.dart';
@@ -23,7 +21,6 @@ import 'cover_blur.dart';
 import 'device_registration.dart';
 import 'player/player_input.dart';
 import 'shell/app_shell.dart';
-import 'terms_page.dart';
 import 'theme/app_theme.dart';
 import 'theme/motion.dart';
 import 'theme/system_color.dart';
@@ -53,9 +50,6 @@ class DuanjuApp extends StatefulWidget {
 
 class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
-  final _traversalPolicy = ReadingOrderTraversalPolicy(
-    requestFocusCallback: revealFocus,
-  );
   GlobalKey<AppShellState>? _shell;
   int? _shellEpoch;
   Color? _systemColor;
@@ -385,8 +379,7 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
     }
     _television = television;
     if (_backgroundPlayback.active) {
-      final locked =
-          store == null || store.locked || store.acceptedTerms < termsVersion;
+      final locked = store == null || store.locked;
       final profileEpoch = store?.profileEpoch;
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _backgroundPlayback.syncEnvironment(
@@ -469,30 +462,25 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
                       ? CoverBlur.all
                       : CoverBlur.off,
                 ),
-                child: WindowBreakpoints(
-                  child: Builder(
-                    builder: (context) {
-                      final phone =
-                          AppScope.formFactorOf(context) == FormFactor.phone;
-                      if (phone != _phone) {
-                        _phone = phone;
-                        unawaited(AppDevice.setPhoneMode(phone));
-                      }
-                      return PageAnimationScope(
-                        animation: Motion.reduced(context)
-                            ? PageAnimation.none
-                            : store?.pageAnimation ?? PageAnimation.defaultMode,
-                        child: FocusOutlineMotion(
-                          child: FocusOutlineLayer(
-                            child: FocusTraversalGroup(
-                              policy: _traversalPolicy,
-                              child: child!,
-                            ),
+                child: Builder(
+                  builder: (context) {
+                    final phone =
+                        AppScope.formFactorOf(context) == FormFactor.phone;
+                    if (phone != _phone) {
+                      _phone = phone;
+                      unawaited(AppDevice.setPhoneMode(phone));
+                    }
+                    return FocusOutlineMotion(
+                      child: FocusOutlineLayer(
+                        child: FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(
+                            requestFocusCallback: revealFocus,
                           ),
+                          child: child!,
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -506,7 +494,6 @@ class _DuanjuAppState extends State<DuanjuApp> with WidgetsBindingObserver {
           error: widget.bootstrapError,
           onRetry: widget.onRetry,
         ),
-        LocalStore(acceptedTerms: < termsVersion) => TermsPage(store: store),
         LocalStore(locked: true) => UnlockPage(store: store),
         _ => DeviceRegistrationGate(
           store: store,

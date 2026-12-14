@@ -25,12 +25,32 @@ Android / Windows 短剧客户端 · Flutter 界面 + Go 原生核心
 
 ## 简介
 
-- **界面**：手机、平板、桌面与电视各有独立布局，宽屏用侧栏、窄屏用底栏，页面切换统一转场；配色与图标取自小恐龙。
+- **界面**：浅薄荷底色、白色卡片、描边贴纸与大号粗体标题，配色取自应用图标里的小恐龙；手机、平板、桌面与电视各有独立布局。
 - **核心**：站源请求、解析、缓存、下载调度与本地播放代理都在 Go 里完成（`native/core`），通过 C ABI 暴露给 Dart；界面只依赖 `ChangeNotifier`，没有额外的状态管理框架。
 - **站源**：内置红果站源，是运行时加载的 JS 模块（`native/core/bundled/hongguo`，以 `go:embed` 打进二进制）。模块支持从 GitHub 检查热更新，更新包带 Ed25519 签名与 SHA-256 校验，版本只升不降，任一环节失败都回落到内置副本；国内优先 `gh-proxy.com`、`ghfast.top`，再用官方 raw 与 jsDelivr 兜底。
-- **克制的远程访问**：模块商店的安装能力保持关闭（原生层拒绝非内置模块安装），应用内检查更新与匿名使用统计关闭，启动不弹服务条款页。
+- **克制的远程访问**：不内置模块商店，应用内检查更新与匿名使用统计处于关闭状态，启动不弹服务条款页。
 
 本项目改编自 [Xanerix/guoapp](https://github.com/Xanerix/guoapp) 的源码，按 GPL-3.0 发布。
+
+## 界面
+
+<p align="center">
+  <img src="assets/screenshots/phone-home.webp" width="230" alt="手机端发现页">
+  <img src="assets/screenshots/phone-play.webp" width="230" alt="手机端播放页">
+  <img src="assets/screenshots/phone-mine.webp" width="230" alt="手机端我的">
+</p>
+
+<p align="center"><sub>手机端：发现 / 播放 / 我的</sub></p>
+
+<p align="center">
+  <img src="assets/screenshots/pc-home.webp" width="880" alt="Windows 端首页">
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/pc-play.webp" width="880" alt="Windows 端播放页">
+</p>
+
+<p align="center"><sub>Windows 端：发现页 / 播放页（左侧视频、右侧选集）</sub></p>
 
 ## 平台支持
 

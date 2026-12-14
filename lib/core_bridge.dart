@@ -417,10 +417,8 @@ class NativeRepository extends AppRepository {
   static final _coverPaths = <String, String>{};
   static final _memoryCovers = <String, Uint8List>{};
   static final _coverInflight = <String, Future<CoverAsset>>{};
-  NativeRepository({this.background = false, this.nativeRequest});
+  NativeRepository({this.background = false});
   final bool background;
-  @visibleForTesting
-  final Future<Map<String, dynamic>> Function(String body)? nativeRequest;
   LocalStore? access;
   final _readOwner = DateTime.now().microsecondsSinceEpoch.toString();
   int _readSequence = 0;
@@ -916,37 +914,20 @@ class NativeRepository extends AppRepository {
     if (!_hex32Pattern.hasMatch(id)) {
       throw AppFailure(tr('设备号无效'));
     }
-    final sliderCaptcha = current.usesSliderCaptcha;
     try {
-      final registered = await _guestAccount(
-        source,
-        'register',
-        id,
-        sliderCaptcha: sliderCaptcha,
-      );
+      final registered = await _guestAccount(source, 'register', id);
       if (registered.loggedIn) return registered;
     } catch (failure) {
       if (!_guestAccountExists(failure)) rethrow;
     }
-    return _guestAccount(source, 'login', id, sliderCaptcha: sliderCaptcha);
+    return _guestAccount(source, 'login', id);
   }
 
   Future<SourceAccount> _guestAccount(
     String source,
     String command,
-    String id, {
-    required bool sliderCaptcha,
-  }) async {
-    if (!sliderCaptcha) {
-      return SourceAccount.fromJson(
-        await _call({
-          'action': 'sourceAccount',
-          'source': source,
-          'command': command,
-          'account': {'identifier': id, 'password': id},
-        }),
-      );
-    }
+    String id,
+  ) async {
     final scene = command == 'register' ? 'register' : 'login';
     for (var attempt = 0; attempt < 3; attempt++) {
       final captcha = await _guestCaptcha(source, scene);
@@ -1128,7 +1109,7 @@ class NativeRepository extends AppRepository {
         input['incognito'] = access!.locked ? 'off' : access!.incognitoBrowse;
       }
       final body = jsonEncode(input);
-      final response = await (nativeRequest ?? _NativeWorkers.request)(body).timeout(
+      final response = await _NativeWorkers.request(body).timeout(
         Duration(
           seconds: action == 'moveDownloads' || action == 'deleteAllData'
               ? 620

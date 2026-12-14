@@ -89,6 +89,12 @@ class FollowPill extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(height / 4, 0, height * 0.35, 0),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(corner),
+              side: BorderSide(
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.35),
+                width: 1.4,
+              ),
             ),
             iconSize: height * 0.45,
             textStyle: TextStyle(

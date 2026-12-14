@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_language.dart';
+import '../theme/app_theme.dart';
 import 'focus_ring.dart';
 import 'motion/motion_widgets.dart';
 
@@ -46,17 +47,21 @@ class StatusView extends StatelessWidget {
               child: loading
                   ? const CircularProgressIndicator(key: ValueKey(true))
                   : Container(
-                      key: const ValueKey(false),
-                      width: 80,
-                      height: 80,
+                      width: 92,
+                      height: 92,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainer,
-                        borderRadius: BorderRadius.circular(26),
+                        color: theme.colorScheme.primaryContainer,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                          width: 1.6,
+                        ),
                       ),
                       child: Icon(
                         icon,
-                        size: 38,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        key: const ValueKey(false),
+                        size: 42,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
             ),
@@ -64,10 +69,7 @@ class StatusView extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-              ),
+              style: theme.textTheme.headlineSmall,
             ),
             if (message case final message?) ...[
               const SizedBox(height: 8),
@@ -82,7 +84,7 @@ class StatusView extends StatelessWidget {
             if (action case final action?) ...[
               const SizedBox(height: 24),
               FocusRing(
-                radius: 999,
+                radius: Dino.pill,
                 child: FilledButton(
                   autofocus: autofocus,
                   onPressed: onAction,
