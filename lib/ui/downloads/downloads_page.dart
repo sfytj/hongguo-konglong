@@ -54,6 +54,7 @@ class _DownloadsPageState extends State<DownloadsPage>
   Set<String>? _selection;
   bool _busy = false;
   final _enteredJobs = <Object>{};
+  final _gridColumns = GridColumnsRef();
 
   bool get _pendingTab => _tabs.index == 0;
   bool get _downloadedTab => _tabs.index == 1;
@@ -398,25 +399,16 @@ class _DownloadsPageState extends State<DownloadsPage>
   Widget _tabBar(double inset) {
     final pending = pendingDownloads(widget.downloads.jobs).length;
     final downloaded = downloadedDramas(widget.downloads.jobs).length;
-    final colors = Theme.of(context).colorScheme;
-    final pill = BorderRadius.circular(999);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: inset),
       child: TabBar(
         controller: _tabs,
         isScrollable: true,
         tabAlignment: TabAlignment.start,
-        dividerColor: Colors.transparent,
-        indicator: BoxDecoration(color: colors.primary, borderRadius: pill),
-        indicatorSize: TabBarIndicatorSize.tab,
-        indicatorPadding: const EdgeInsets.symmetric(vertical: 7),
-        splashBorderRadius: pill,
-        labelColor: colors.onPrimary,
-        unselectedLabelColor: colors.onSurfaceVariant,
-        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+        labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         unselectedLabelStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
         ),
         tabs: [
           Tab(text: pending == 0 ? tr('下载中') : tr('下载中 {0}', [pending])),
@@ -625,7 +617,7 @@ class _DownloadsPageState extends State<DownloadsPage>
   }) {
     if (view.sources.length < 2) return null;
     Widget chip(String id, String label) => FocusRing(
-      radius: 999,
+      radius: 8,
       child: ChoiceChip(
         key: ValueKey('download-source-$id'),
         label: Text(label),
@@ -749,15 +741,6 @@ class _DownloadsPageState extends State<DownloadsPage>
     );
   }
 
-  (int, double, double) _grid(BuildContext context, double width) {
-    if (AppScope.formFactorOf(context) == FormFactor.phone) return (3, 10, 20);
-    final desktop = AppScope.formFactorOf(context) == FormFactor.window;
-    final minimum = desktop ? 140.0 : 120.0;
-    final gap = desktop ? 18.0 : 16.0;
-    final columns = ((width + gap) / (minimum + gap)).floor().clamp(1, 99);
-    return (columns, gap, desktop ? 22 : 20);
-  }
-
   Widget _downloadedGrid(BuildContext context, _View view) => FadeSwitcher(
     scale: true,
     child: KeyedSubtree(
@@ -777,56 +760,50 @@ class _DownloadsPageState extends State<DownloadsPage>
     final inset = AppScope.formFactorOf(context) == FormFactor.phone
         ? 16.0
         : 24.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth - inset * 2;
-        final (columns, gap, runGap) = _grid(context, width);
-        final tile = (width - gap * (columns - 1)) / columns;
-        return GridView.builder(
-          padding: EdgeInsets.fromLTRB(inset, 12, inset, 32),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: gap,
-            mainAxisSpacing: runGap,
-            mainAxisExtent: ProgressPoster.extentFor(context, tile),
+    return GridView.builder(
+      padding: EdgeInsets.fromLTRB(inset, 12, inset, 32),
+      gridDelegate: AdaptivePosterGridDelegate.progress(
+        context,
+        columnsRef: _gridColumns,
+      ),
+      itemCount: view.downloaded.length,
+      itemBuilder: (context, index) {
+        final item = view.downloaded[index];
+        return Focus(
+          key: ValueKey(item.drama.id),
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (_, event) => wrapGridRow(
+            index,
+            _gridColumns.value,
+            view.downloaded.length,
+            event,
           ),
-          itemCount: view.downloaded.length,
-          itemBuilder: (context, index) {
-            final item = view.downloaded[index];
-            return Focus(
-              key: ValueKey(item.drama.id),
-              canRequestFocus: false,
-              skipTraversal: true,
-              onKeyEvent: (_, event) =>
-                  wrapGridRow(index, columns, view.downloaded.length, event),
-              child: ProgressPoster(
-                drama: item.drama,
-                width: tile,
-                progress: null,
-                caption: tr('{0} 集 · {1}', [
-                  item.episodes.length,
-                  formatBytes(item.bytes),
-                ]),
-                tag: SourceSite.byId(item.drama.source).name,
-                badge: item.pending > 0 ? tr('{0} 集下载中', [item.pending]) : null,
-                selected: view.selection?.contains(item.drama.id),
-                onTap: view.selection != null
-                    ? () => _toggle(item.drama.id)
-                    : () => openPage<void>(
-                        context,
-                        (_) => DownloadedDramaPage(
-                          store: widget.store,
-                          downloads: widget.downloads,
-                          merges: widget.merges,
-                          drama: item.drama,
-                        ),
-                      ),
-                onMore: view.selection == null
-                    ? () => setState(() => _selection = {item.drama.id})
-                    : null,
-              ),
-            );
-          },
+          child: ProgressPoster(
+            drama: item.drama,
+            progress: null,
+            caption: tr('{0} 集 · {1}', [
+              item.episodes.length,
+              formatBytes(item.bytes),
+            ]),
+            tag: SourceSite.byId(item.drama.source).name,
+            badge: item.pending > 0 ? tr('{0} 集下载中', [item.pending]) : null,
+            selected: view.selection?.contains(item.drama.id),
+            onTap: view.selection != null
+                ? () => _toggle(item.drama.id)
+                : () => openPage<void>(
+                    context,
+                    (_) => DownloadedDramaPage(
+                      store: widget.store,
+                      downloads: widget.downloads,
+                      merges: widget.merges,
+                      drama: item.drama,
+                    ),
+                  ),
+            onMore: view.selection == null
+                ? () => setState(() => _selection = {item.drama.id})
+                : null,
+          ),
         );
       },
     );
@@ -877,14 +854,14 @@ class _JobRow extends StatelessWidget {
       label: [title, state, if (detail.isNotEmpty) detail].join(tr('，')),
       checked: selected,
       child: FocusRing(
-        radius: 18,
+        radius: 16,
         child: Material(
           color: colors.surfaceContainer,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             side: selected == true
                 ? BorderSide(color: colors.primary, width: 2)
-                : BorderSide(color: colors.outlineVariant, width: 1.4),
+                : BorderSide.none,
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -1049,10 +1026,7 @@ class _MergeRow extends StatelessWidget {
       ].join(tr('，')),
       child: Material(
         color: colors.surfaceContainer,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: colors.outlineVariant, width: 1.4),
-        ),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(12),

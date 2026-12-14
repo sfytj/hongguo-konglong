@@ -6,12 +6,13 @@ import '../../app_language.dart';
 import '../../models.dart';
 import '../app_scope.dart';
 import '../shell/app_shell.dart';
-import '../theme/app_theme.dart';
-import '../theme/dino.dart';
+import '../widgets/cover_backdrop.dart';
 import '../widgets/cover_image.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/translated_text.dart';
+
+const _shade = Color(0xFF161214);
 
 typedef _HeroMetrics = ({
   double design,
@@ -69,119 +70,140 @@ class ExploreHero extends StatelessWidget {
       switch (AppScope.formFactorOf(context)) {
         FormFactor.phone => (
           design: 358,
-          height: 208,
-          radius: 28,
+          height: 196,
+          radius: 24,
           padding: const EdgeInsets.all(16),
-          cover: const Size(112, 168),
-          coverRadius: 18,
+          cover: const Size(109, 164),
+          coverRadius: 16,
           gap: 16,
           width: null,
-          title: 21,
+          title: 20,
           meta: 13,
-          button: 44,
+          button: 40,
           detail: false,
         ),
         FormFactor.window => (
           design: 1312,
-          height: 236,
-          radius: 32,
+          height: 232,
+          radius: 24,
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-          cover: const Size(130, 195),
-          coverRadius: 20,
-          gap: 26,
-          width: 560,
-          title: 29,
+          cover: const Size(128, 192),
+          coverRadius: 18,
+          gap: 24,
+          width: 520,
+          title: 28,
           meta: 14,
-          button: 46,
+          button: 40,
           detail: true,
         ),
         FormFactor.pad => (
           design: 914,
-          height: 228,
-          radius: 30,
+          height: 224,
+          radius: 24,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          cover: const Size(125, 188),
-          coverRadius: 20,
+          cover: const Size(123, 184),
+          coverRadius: 14,
           gap: 24,
-          width: 470,
-          title: 27,
-          meta: 14,
-          button: 46,
-          detail: true,
-        ),
-        FormFactor.television => (
-          design: 844,
-          height: 200,
-          radius: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-          cover: const Size(108, 162),
-          coverRadius: 16,
-          gap: 22,
           width: 440,
           title: 26,
           meta: 14,
           button: 44,
           detail: true,
         ),
+        FormFactor.television => (
+          design: 844,
+          height: 196,
+          radius: 20,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+          cover: const Size(107, 160),
+          coverRadius: 12,
+          gap: 22,
+          width: 420,
+          title: 26,
+          meta: 14,
+          button: 40,
+          detail: true,
+        ),
       };
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final base = _metrics(context);
-      final k = math.max(
-        1.0,
-        dramaTileWidth(context, constraints.maxWidth) /
-            dramaTileWidth(context, base.design),
-      );
-      return _hero(context, _scale(base, k), k);
-    },
+  Widget build(BuildContext context) {
+    final base = _metrics(context);
+    final backdrop = CoverBackdrop(
+      drama: drama,
+      sigma: 40,
+      overlay: LinearGradient(
+        stops: base.detail ? const [0, 0.55, 1] : const [0, 1],
+        colors: base.detail
+            ? [
+                _shade.withValues(alpha: 0.9),
+                _shade.withValues(alpha: 0.7),
+                _shade.withValues(alpha: 0.2),
+              ]
+            : [_shade.withValues(alpha: 0.88), _shade.withValues(alpha: 0.55)],
+      ),
+    );
+    final body = _ExploreHeroBody(hero: this, base: base, backdrop: backdrop);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final raw = math.max(
+          1.0,
+          dramaTileWidth(context, constraints.maxWidth) /
+              dramaTileWidth(context, base.design),
+        );
+        final k = (raw * 100).round() / 100;
+        return _HeroScale(k: k, child: body);
+      },
+    );
+  }
+
+  Widget _title(
+    String title,
+    _HeroMetrics metrics,
+    int lines, {
+    double? size,
+  }) => Text(
+    title,
+    maxLines: lines,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontSize: size ?? metrics.title,
+      fontWeight: FontWeight.w800,
+      height: 1.3,
+      color: Colors.white,
+    ),
   );
 
-  Widget _title(String title, _HeroMetrics metrics, int lines, Color color,
-      {double? size}) =>
-      Text(
-        title,
-        maxLines: lines,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: size ?? metrics.title,
-          fontWeight: FontWeight.w900,
-          height: 1.2,
-          letterSpacing: -0.4,
-          color: color,
-        ),
-      );
-
-  Widget _hero(BuildContext context, _HeroMetrics metrics, double k) {
+  Widget _hero(
+    BuildContext context,
+    _HeroMetrics metrics,
+    double k,
+    Widget backdrop,
+  ) {
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final television = AppScope.of(context).television;
-    final titleColor = colors.onSurface;
-    final muted = colors.onSurfaceVariant;
+    final muted = Colors.white.withValues(alpha: 0.78);
     final buttonSize = Size(0, metrics.button);
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 7 * k,
+      spacing: 6 * k,
       children: [
-        DinoBadge(
-          label: kicker,
-          color: dark ? Dino.mint : colors.surfaceContainer,
-          foreground: Dino.ink,
+        Text(
+          kicker,
+          style: TextStyle(
+            fontSize: metrics.meta - 1,
+            fontWeight: FontWeight.w500,
+            height: 1.3,
+            color: muted,
+          ),
         ),
         TranslatedText(
           drama.title,
           builder: (translation) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2 * k,
+            spacing: (television ? 1 : 2) * k,
             children: [
-              _title(
-                drama.title,
-                metrics,
-                1,
-                titleColor,
-                size: television ? 22 * k : null,
-              ),
+              _title(drama.title, metrics, 1, size: television ? 22 * k : null),
               Text(
                 translation,
                 maxLines: 1,
@@ -189,91 +211,69 @@ class ExploreHero extends StatelessWidget {
                 style: TextStyle(
                   fontSize: metrics.meta,
                   fontWeight: FontWeight.w600,
-                  height: 1.3,
+                  height: television ? 1.2 : 1.3,
                   color: muted,
                 ),
               ),
             ],
           ),
-          placeholder: _title(
-            drama.title,
-            metrics,
-            metrics.detail ? 1 : 2,
-            titleColor,
-          ),
+          placeholder: _title(drama.title, metrics, metrics.detail ? 1 : 2),
         ),
         Text(
           meta,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: metrics.meta,
-            fontWeight: FontWeight.w600,
-            height: 1.3,
-            color: muted,
-          ),
+          style: TextStyle(fontSize: metrics.meta, height: 1.3, color: muted),
         ),
         if (progress case final progress?)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(Dino.pill),
-              child: LinearProgressIndicator(
-                value: progress.clamp(0.0, 1.0),
-                minHeight: 6,
-                color: colors.primary,
-                backgroundColor: Dino.ink.withValues(alpha: 0.10),
-              ),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: 4,
+              color: colors.primaryFixedDim,
+              backgroundColor: Colors.white.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(2),
+              stopIndicatorColor: Colors.transparent,
             ),
           ),
         Expanded(
           child: Align(
             alignment: Alignment.bottomLeft,
             child: Row(
-              spacing: 10 * k,
+              spacing: 12 * k,
               children: [
                 FocusRing(
-                  radius: Dino.pill,
+                  radius: 999,
                   child: FilledButton.icon(
                     autofocus: television && ShellForeground.of(context),
                     onPressed: onPlay,
                     style: FilledButton.styleFrom(
-                      backgroundColor: dark ? Dino.mint : Dino.ink,
-                      foregroundColor: dark ? Dino.ink : Dino.paper,
+                      backgroundColor: colors.primaryFixedDim,
+                      foregroundColor: colors.onPrimaryFixed,
                       minimumSize: buttonSize,
-                      padding: EdgeInsets.fromLTRB(16 * k, 0, 22 * k, 0),
-                      iconSize: 20 * k,
+                      padding: EdgeInsets.fromLTRB(14 * k, 0, 20 * k, 0),
+                      iconSize: 18 * k,
                       textStyle: TextStyle(
                         fontSize: metrics.meta,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
-                      shape: const StadiumBorder(),
                     ),
-                    icon: Icon(
-                      Icons.play_arrow_rounded,
-                      color: dark ? Dino.ink : Dino.yellow,
-                    ),
+                    icon: const Icon(Icons.play_arrow_rounded),
                     label: Text(action),
                   ),
                 ),
                 if (metrics.detail)
                   FocusRing(
-                    radius: Dino.pill,
-                    child: OutlinedButton(
+                    radius: 999,
+                    child: FilledButton(
                       onPressed: onDetail,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: titleColor,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.16),
+                        foregroundColor: Colors.white,
                         minimumSize: buttonSize,
                         padding: EdgeInsets.symmetric(horizontal: 20 * k),
-                        side: BorderSide(
-                          color: titleColor.withValues(alpha: 0.45),
-                          width: 1.6,
-                        ),
-                        textStyle: TextStyle(
-                          fontSize: metrics.meta,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        shape: const StadiumBorder(),
+                        textStyle: TextStyle(fontSize: metrics.meta),
                       ),
                       child: Text(tr('详情')),
                     ),
@@ -287,105 +287,88 @@ class ExploreHero extends StatelessWidget {
     return Semantics(
       container: true,
       label: kicker,
-      child: Container(
-        height: metrics.height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(metrics.radius),
-          border: Border.all(
-            color: dark ? colors.outline : Dino.ink,
-            width: 2,
-          ),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? const [Color(0xFF23492F), Color(0xFF3B2430)]
-                : const [Color(0xFFE7F9EF), Color(0xFFFFE6EC)],
-          ),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Dino.ink.withValues(alpha: 0.14),
-                    offset: const Offset(0, 6),
-                    blurRadius: 0,
-                  ),
-                ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            Positioned(
-              right: -metrics.height * 0.16,
-              top: -metrics.height * 0.12,
-              child: IgnorePointer(
-                child: Opacity(
-                  opacity: dark ? 0.10 : 0.16,
-                  child: DinoLogo(
-                    size: metrics.height * 0.86,
-                    border: false,
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: metrics.padding,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: metrics.gap,
-                children: [
-                  Transform.rotate(
-                    angle: -0.025,
-                    child: Container(
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(metrics.radius),
+        child: SizedBox(
+          height: metrics.height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: _shade.withValues(alpha: 0.9)),
+              backdrop,
+              Padding(
+                padding: metrics.padding,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: metrics.gap,
+                  children: [
+                    DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(
                           metrics.coverRadius,
                         ),
-                        border: Border.all(
-                          color: dark ? colors.outline : Dino.ink,
-                          width: 1.8,
-                        ),
-                        boxShadow: dark
-                            ? null
-                            : [
-                                BoxShadow(
-                                  color: Dino.ink.withValues(alpha: 0.2),
-                                  offset: const Offset(2, 5),
-                                  blurRadius: 0,
-                                ),
-                              ],
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x59000000),
+                            blurRadius: 20,
+                            offset: Offset(0, 8),
+                          ),
+                        ],
                       ),
                       child: SizedBox.fromSize(
                         size: metrics.cover,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            metrics.coverRadius - 1.8,
-                          ),
-                          child: DramaCover(
-                            drama: drama,
-                            radius: 0,
-                            details: false,
-                            exploreBlur: true,
-                          ),
+                        child: DramaCover(
+                          drama: drama,
+                          radius: metrics.coverRadius,
+                          details: false,
+                          exploreBlur: true,
                         ),
                       ),
                     ),
-                  ),
-                  if (metrics.width case final width?)
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: width),
-                        child: info,
-                      ),
-                    )
-                  else
-                    Expanded(child: info),
-                ],
+                    if (metrics.width case final width?)
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: width),
+                          child: info,
+                        ),
+                      )
+                    else
+                      Expanded(child: info),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+}
+
+class _HeroScale extends InheritedWidget {
+  const _HeroScale({required this.k, required super.child});
+  final double k;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_HeroScale>()!.k;
+
+  @override
+  bool updateShouldNotify(_HeroScale oldWidget) => k != oldWidget.k;
+}
+
+class _ExploreHeroBody extends StatelessWidget {
+  const _ExploreHeroBody({
+    required this.hero,
+    required this.base,
+    required this.backdrop,
+  });
+  final ExploreHero hero;
+  final _HeroMetrics base;
+  final Widget backdrop;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = _HeroScale.of(context);
+    return hero._hero(context, _scale(base, k), k, backdrop);
   }
 }

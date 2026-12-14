@@ -8,17 +8,17 @@ import '../../download_overview.dart';
 import '../../local_store.dart';
 import '../../models.dart';
 import '../app_scope.dart';
+import '../theme/app_theme.dart';
 import '../detail/detail_page.dart';
 import '../downloads/downloads_page.dart';
 import '../history/history_page.dart';
+import '../modules/modules_page.dart';
 import '../shell/app_shell.dart';
 import '../settings/settings_page.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/page_header.dart';
 import '../widgets/group_card.dart';
-import '../theme/app_theme.dart';
-import '../theme/dino.dart';
 
 class MinePage extends StatelessWidget {
   const MinePage({
@@ -68,83 +68,38 @@ class MinePage extends StatelessWidget {
   Widget _userCard(BuildContext context) =>
       _UserCard(store: store, onTap: () => openUsers(context, store));
 
+  void _openModules(BuildContext context) =>
+      openPage<void>(context, (_) => ModulesPage(store: store));
+
   void _openSettings(BuildContext context) =>
       openPage<void>(context, (_) => SettingsPage(store: store));
 
-  Widget _entries(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 12,
+  Widget _entries(BuildContext context) => GroupCard(
     children: [
       if (store.canDownload)
-        _Entry(
+        SettingsTile(
           icon: Icons.download_rounded,
           title: tr('下载'),
-          subtitle: tr('离线缓存，随时随地看'),
           onTap: () => _openDownloads(context),
         ),
-      _Entry(
+      if (store.profile.admin)
+        SettingsTile(
+          icon: Icons.extension_outlined,
+          title: tr('模块'),
+          onTap: () => _openModules(context),
+        ),
+      SettingsTile(
         icon: Icons.settings_outlined,
         title: tr('设置'),
-        subtitle: tr('外观、播放与数据'),
         onTap: () => _openSettings(context),
       ),
     ],
   );
 
-  Widget _stats(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    Widget item(String value, String label, Color tint) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: tint,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: colors.outlineVariant, width: 1.2),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                height: 1.1,
-                color: colors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return Row(
-      spacing: 10,
-      children: [
-        item('${store.favorites.length}', tr('追剧'), Dino.mintPale),
-        item('${store.history.length}', tr('观看'), colors.surfaceContainer),
-        if (store.canDownload)
-          item(
-            '${downloads.completed}',
-            tr('已下载'),
-            Dino.yellow.withValues(alpha: 0.4),
-          ),
-      ],
-    );
-  }
-
   Widget _poster(
     BuildContext context,
     WatchEntry entry,
-    double width, {
+    double? width, {
     FocusNode? focusNode,
   }) {
     final drama = entry.drama;
@@ -169,23 +124,16 @@ class MinePage extends StatelessWidget {
     const width = 100.0;
     final history = store.history.take(20).toList();
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      dragStartBehavior: AppScope.dragStartOf(context),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
+      ),
       children: [
-        PageHeader(
-          title: tr('我的'),
-          subtitle: tr('收藏每一次心动'),
-          actions: const [DinoLogo(size: 38)],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: _userCard(context),
-        ),
-        const SizedBox(height: 12),
+        PageHeader(title: tr('我的')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _stats(context),
+          child: _userCard(context),
         ),
-        const SizedBox(height: 8),
         SectionHeader(
           title: tr('最近观看'),
           action: tr('全部'),
@@ -222,65 +170,23 @@ class MinePage extends StatelessWidget {
     final desktop = AppScope.formFactorOf(context) == FormFactor.window;
     final side = desktop ? 360.0 : 340.0;
     final gap = desktop ? 32.0 : 28.0;
-    const sectionPadding = EdgeInsets.fromLTRB(4, 12, 0, 0);
+    final minimum = desktop ? 140.0 : 120.0;
+    final columnGap = desktop ? 18.0 : 16.0;
+    final body = _MineWideBody(
+      page: this,
+      desktop: desktop,
+      side: side,
+      gap: gap,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth - 48;
         final split = width >= side + gap + 400;
-        final summary = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _userCard(context),
-            const SizedBox(height: 12),
-            _stats(context),
-            const SizedBox(height: 16),
-            _entries(context),
-          ],
-        );
-        final recent = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SectionHeader(
-              title: tr('最近观看'),
-              action: tr('全部'),
-              onAction: () => _openHistory(context),
-              padding: split ? const EdgeInsets.only(left: 4) : sectionPadding,
-            ),
-            const SizedBox(height: 10),
-            _historyGrid(
-              context,
-              split ? width - side - gap : width,
-              desktop: desktop,
-            ),
-          ],
-        );
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            PageHeader(
-              title: tr('我的'),
-              subtitle: tr('收藏每一次心动'),
-              actions: const [DinoLogo(size: 38)],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-              child: split
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: gap,
-                      children: [
-                        SizedBox(width: side, child: summary),
-                        Expanded(child: recent),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [summary, recent],
-                    ),
-            ),
-          ],
-        );
+        final gridWidth = split ? width - side - gap : width;
+        final columns = ((gridWidth + columnGap) / (minimum + columnGap))
+            .floor()
+            .clamp(1, 99);
+        return _MineLayoutScope(split: split, columns: columns, child: body);
       },
     );
   }
@@ -366,11 +272,20 @@ class MinePage extends StatelessWidget {
                         onTap: () => openUsers(context, store),
                       ),
                     ),
+                    if (store.profile.admin)
+                      Expanded(
+                        child: _TelevisionEntry(
+                          icon: Icons.extension_outlined,
+                          title: tr('模块'),
+                          subtitle: tr('安装与管理站源模块'),
+                          onTap: () => _openModules(context),
+                        ),
+                      ),
                     Expanded(
                       child: _TelevisionEntry(
                         icon: Icons.settings_outlined,
                         title: tr('设置'),
-                        subtitle: tr('外观、播放与数据'),
+                        subtitle: tr('外观、播放、隐私与数据'),
                         onTap: () => _openSettings(context),
                       ),
                     ),
@@ -402,17 +317,11 @@ class MinePage extends StatelessWidget {
 
   Widget _historyGrid(
     BuildContext context,
-    double width, {
+    int columns, {
     required bool desktop,
   }) {
-    final minimum = desktop ? 140.0 : 120.0;
     final columnGap = desktop ? 18.0 : 16.0;
     final rowGap = desktop ? 22.0 : 20.0;
-    final columns = ((width + columnGap) / (minimum + columnGap)).floor().clamp(
-      1,
-      99,
-    );
-    final tile = (width - columnGap * (columns - 1)) / columns;
     final history = store.history.take(columns * 2).toList();
     if (history.isEmpty) return const _EmptyHistory(height: 240);
     return Column(
@@ -426,11 +335,92 @@ class MinePage extends StatelessWidget {
               for (var index = start; index < start + columns; index++)
                 Expanded(
                   child: index < history.length
-                      ? _poster(context, history[index], tile)
+                      ? _poster(context, history[index], null)
                       : const SizedBox.shrink(),
                 ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+class _MineLayoutScope extends InheritedWidget {
+  const _MineLayoutScope({
+    required this.split,
+    required this.columns,
+    required super.child,
+  });
+  final bool split;
+  final int columns;
+
+  static _MineLayoutScope of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_MineLayoutScope>()!;
+
+  @override
+  bool updateShouldNotify(_MineLayoutScope oldWidget) =>
+      split != oldWidget.split || columns != oldWidget.columns;
+}
+
+class _MineWideBody extends StatelessWidget {
+  const _MineWideBody({
+    required this.page,
+    required this.desktop,
+    required this.side,
+    required this.gap,
+  });
+  final MinePage page;
+  final bool desktop;
+  final double side;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = _MineLayoutScope.of(context);
+    final split = layout.split;
+    const sectionPadding = EdgeInsets.fromLTRB(4, 12, 0, 0);
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        page._userCard(context),
+        const SizedBox(height: 16),
+        page._entries(context),
+      ],
+    );
+    final recent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: tr('最近观看'),
+          action: tr('全部'),
+          onAction: () => page._openHistory(context),
+          padding: split ? const EdgeInsets.only(left: 4) : sectionPadding,
+        ),
+        const SizedBox(height: 10),
+        page._historyGrid(context, layout.columns, desktop: desktop),
+      ],
+    );
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        PageHeader(title: tr('我的')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
+          child: split
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: gap,
+                  children: [
+                    SizedBox(width: side, child: summary),
+                    Expanded(child: recent),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [summary, recent],
+                ),
+        ),
       ],
     );
   }
@@ -444,192 +434,56 @@ class _UserCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final profile = store.profile;
     return FocusRing(
-      radius: 26,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: colors.outlineVariant, width: 1.6),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? const [Color(0xFF23492F), Color(0xFF3B2430)]
-                : const [Color(0xFFE9F9F1), Color(0xFFFFE8EE)],
-          ),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Dino.ink.withValues(alpha: 0.08),
-                    offset: const Offset(0, 4),
-                    blurRadius: 0,
-                  ),
-                ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -26,
-                  bottom: -22,
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: dark ? 0.08 : 0.11,
-                      child: DinoLogo(size: 118, border: false),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    spacing: 14,
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: dark ? colors.outline : Dino.ink,
-                            width: 1.6,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.person_rounded,
-                          size: 30,
-                          color: colors.onPrimaryContainer,
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 6,
-                          children: [
-                            Text(
-                              profile.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                height: 1.15,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            Row(
-                              spacing: 6,
-                              children: [
-                                DinoBadge(
-                                  label: profile.admin
-                                      ? tr('管理员')
-                                      : tr('普通用户'),
-                                  color: colors.primaryContainer,
-                                  foreground: colors.onPrimaryContainer,
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    tr('轻点切换用户'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Entry extends StatelessWidget {
-  const _Entry({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.subtitle,
-  });
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return FocusRing(
-      radius: 22,
+      radius: 20,
       child: Material(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(22),
+        shape: smoothShape(AppRadius.card),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: colors.outlineVariant, width: 1.5),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Row(
               spacing: 14,
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(15),
+                  width: 48,
+                  height: 48,
+                  decoration: ShapeDecoration(
+                    color: colors.primary,
+                    shape: smoothShape(AppRadius.item),
                   ),
-                  child: Icon(icon, size: 22, color: colors.primary),
+                  child: Icon(
+                    Icons.person_rounded,
+                    size: 26,
+                    color: colors.onPrimary,
+                  ),
                 ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
                     children: [
                       Text(
-                        title,
+                        profile.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (subtitle case final subtitle?)
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: colors.onSurfaceVariant,
-                          ),
+                      Text(
+                        tr('{0} · 轻点切换用户', [
+                          profile.admin ? tr('管理员') : tr('普通用户'),
+                        ]),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colors.onSurfaceVariant,
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -658,7 +512,7 @@ class _AllHistoryTile extends StatelessWidget {
       radius: 12,
       child: Material(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
+        shape: smoothShape(AppRadius.item),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -725,7 +579,7 @@ class _TelevisionEntry extends StatelessWidget {
       scale: 1,
       child: Material(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
+        shape: smoothShape(AppRadius.card),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           focusNode: focusNode,
@@ -801,9 +655,9 @@ class _EmptyHistory extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Container(
       height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant),
+      decoration: ShapeDecoration(
+        shape: smoothShape(AppRadius.card),
+        color: colors.surfaceContainer,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

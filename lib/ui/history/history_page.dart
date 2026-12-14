@@ -9,12 +9,10 @@ import '../app_scope.dart';
 import '../detail/detail_page.dart';
 import '../settings/settings_rows.dart';
 import '../shell/app_shell.dart';
-import '../theme/dino.dart';
 import '../theme/motion.dart';
 import '../widgets/drama_grid.dart';
 import '../widgets/drama_tile.dart';
 import '../widgets/focus_ring.dart';
-import '../widgets/label_fit.dart';
 import '../widgets/motion/motion_widgets.dart';
 import '../widgets/page_header.dart';
 import '../widgets/search_field.dart';
@@ -43,6 +41,7 @@ class _HistoryPageState extends State<HistoryPage> {
   final _editButton = FocusNode();
   final _searchField = FocusNode();
   final _entered = <Object>{};
+  final _gridColumns = GridColumnsRef();
   var _source = '';
   Set<String>? _selection;
   late Listenable _listenable = Listenable.merge([widget.store, _query]);
@@ -275,7 +274,11 @@ class _HistoryPageState extends State<HistoryPage> {
             : tr('已选择 {0} 部', [view.selection!.length]),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: size, fontWeight: FontWeight.w800),
+        style: TextStyle(
+          fontSize: size,
+          fontWeight: FontWeight.w700,
+          height: 1.25,
+        ),
       ),
     ),
   );
@@ -407,52 +410,71 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
-  Widget _wide(BuildContext context, _View view) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: _content(
-        context,
-        view,
-        inset: 24,
-        header: [
-          LayoutBuilder(
-            builder: (context, constraints) => Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 24, 8),
+  Widget _wide(BuildContext context, _View view) {
+    final leading = ToggleIconSwitcher(
+      child: view.selection == null
+          ? widget.root
+                ? const SizedBox(key: ValueKey(false), width: 8)
+                : const BackButton(key: ValueKey(false))
+          : IconButton(
+              key: const ValueKey(true),
+              tooltip: tr('退出编辑'),
+              onPressed: _finishEditing,
+              icon: const Icon(Icons.close_rounded),
+            ),
+    );
+    final title = _title(view, 28);
+    final search = _search();
+    final actions = view.selection == null
+        ? _browseActions(view)
+        : _editActions(view);
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: _content(
+          context,
+          view,
+          inset: 32,
+          header: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 32, 16),
               child: SizedBox(
                 height: 48,
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    ToggleIconSwitcher(
-                      child: view.selection == null
-                          ? widget.root
-                                ? const SizedBox(key: ValueKey(false), width: 8)
-                                : const BackButton(key: ValueKey(false))
-                          : IconButton(
-                              key: const ValueKey(true),
-                              tooltip: tr('退出编辑'),
-                              onPressed: _finishEditing,
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                    ),
-                    Expanded(child: _title(view, 28)),
-                    _trailing(
-                      view,
-                      SizedBox(
-                        width: (constraints.maxWidth - 400).clamp(160.0, 280.0),
-                        child: _search(),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    spacing: 8,
+                    children: [
+                      leading,
+                      Expanded(child: title),
+                      FadeSwitcher(
+                        child: Row(
+                          key: ValueKey(view.selection != null),
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 8,
+                          children: [
+                            if (view.selection == null)
+                              SizedBox(
+                                width: (constraints.maxWidth + 36 - 400).clamp(
+                                  160.0,
+                                  280.0,
+                                ),
+                                child: search,
+                              ),
+                            ...actions,
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          ?_sources(view, inset: 24),
-        ],
+            ?_sources(view, inset: 32),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _television(BuildContext context, _View view) => Scaffold(
     body: SafeArea(
@@ -493,144 +515,132 @@ class _HistoryPageState extends State<HistoryPage> {
     ),
   );
 
-  (int, double, double) _grid(BuildContext context, double width) {
-    switch (AppScope.formFactorOf(context)) {
-      case FormFactor.phone:
-        return (3, 10, 20);
-      case FormFactor.television:
-        return (6, 20, 24);
-      case FormFactor.pad || FormFactor.window:
-        final desktop = AppScope.formFactorOf(context) == FormFactor.window;
-        final minimum = desktop ? 140.0 : 120.0;
-        final gap = desktop ? 18.0 : 16.0;
-        final columns = ((width + gap) / (minimum + gap)).floor().clamp(1, 99);
-        return (columns, gap, desktop ? 22 : 20);
-    }
-  }
-
   Widget _content(
     BuildContext context,
     _View view, {
     required double inset,
     double top = 0,
     required List<Widget> header,
-  }) => LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.maxWidth - inset * 2;
-      final (columns, gap, runGap) = _grid(context, width);
-      final tile = (width - gap * (columns - 1)) / columns;
-      final now = DateTime.now();
-      final periods = <WatchPeriod, List<WatchEntry>>{};
-      for (final entry in view.shown) {
-        periods
-            .putIfAbsent(WatchPeriod.of(entry.updatedAt, now), () => [])
-            .add(entry);
-      }
-      final first = view.shown.firstOrNull;
-      return CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(top: top),
-            sliver: SliverList.list(children: header),
-          ),
-          if (view.shown.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: FadeSwitcher(
-                scale: true,
-                child: StatusView(
-                  key: ValueKey(view.history.isEmpty),
-                  title: view.history.isEmpty ? tr('还没有观看记录') : tr('没有匹配的记录'),
-                  message: view.history.isEmpty
-                      ? missingSourceHint(
-                          widget.store.missingSourceRecords().history,
-                          tr('条观看记录'),
-                        )
-                      : null,
-                  icon: view.history.isEmpty
-                      ? Icons.history_rounded
-                      : Icons.search_off_rounded,
-                ),
+  }) {
+    final now = DateTime.now();
+    final periods = <WatchPeriod, List<WatchEntry>>{};
+    for (final entry in view.shown) {
+      periods
+          .putIfAbsent(WatchPeriod.of(entry.updatedAt, now), () => [])
+          .add(entry);
+    }
+    final first = view.shown.firstOrNull;
+    final delegate = AdaptivePosterGridDelegate.progress(
+      context,
+      columnsRef: _gridColumns,
+    );
+    return CustomScrollView(
+      dragStartBehavior: AppScope.dragStartOf(context),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.only(top: top),
+          sliver: SliverList.list(children: header),
+        ),
+        if (view.shown.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: FadeSwitcher(
+              scale: true,
+              child: StatusView(
+                key: ValueKey(view.history.isEmpty),
+                title: view.history.isEmpty ? tr('还没有观看记录') : tr('没有匹配的记录'),
+                message: view.history.isEmpty
+                    ? missingSourceHint(
+                        widget.store.missingSourceRecords().history,
+                        tr('条观看记录'),
+                      )
+                    : null,
+                icon: view.history.isEmpty
+                    ? Icons.history_rounded
+                    : Icons.search_off_rounded,
               ),
-            )
-          else ...[
-            for (final MapEntry(key: period, value: entries)
-                in periods.entries) ...[
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset + 2, 14, inset, 12),
-                sliver: SliverToBoxAdapter(
-                  child: DinoSectionHead(
-                    title: period.label,
-                    subtitle: tr('{0} 条', [entries.length]),
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: inset),
-                sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: gap,
-                    mainAxisSpacing: runGap,
-                    mainAxisExtent: ProgressPoster.extentFor(context, tile),
-                  ),
-                  itemCount: entries.length,
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
-                    return Focus(
-                      key: ValueKey(entry.drama.id),
-                      canRequestFocus: false,
-                      skipTraversal: true,
-                      onKeyEvent: (_, event) =>
-                          wrapGridRow(index, columns, entries.length, event),
-                      child: EnterOnce(
-                        id: entry.drama.id,
-                        played: _entered,
-                        index: index,
-                        child: _poster(
-                          context,
-                          entry,
-                          tile,
-                          view.selection,
-                          focusNode: entry == first ? _firstPoster : null,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+            ),
+          )
+        else ...[
+          for (final MapEntry(key: period, value: entries)
+              in periods.entries) ...[
             SliverPadding(
-              padding: EdgeInsets.only(
-                bottom: AppScope.of(context).television ? 27 : 32,
+              padding: EdgeInsets.fromLTRB(inset + 4, 12, inset, 10),
+              sliver: SliverToBoxAdapter(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    period.label,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              sliver: SliverGrid.builder(
+                gridDelegate: delegate,
+                itemCount: entries.length,
+                itemBuilder: (context, index) {
+                  final entry = entries[index];
+                  return Focus(
+                    key: ValueKey(entry.drama.id),
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) => wrapGridRow(
+                      index,
+                      _gridColumns.value,
+                      entries.length,
+                      event,
+                    ),
+                    child: EnterOnce(
+                      id: entry.drama.id,
+                      played: _entered,
+                      index: index,
+                      child: _poster(
+                        context,
+                        entry,
+                        view.selection,
+                        focusNode: entry == first ? _firstPoster : null,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
+          SliverPadding(
+            padding: EdgeInsets.only(
+              bottom: AppScope.of(context).television
+                  ? 27
+                  : 32 + MediaQuery.paddingOf(context).bottom,
+            ),
+          ),
         ],
-      );
-    },
-  );
+      ],
+    );
+  }
 
   Widget _poster(
     BuildContext context,
     WatchEntry entry,
-    double width,
     Set<String>? selection, {
     FocusNode? focusNode,
   }) {
     final drama = entry.drama;
     final total = drama.episodes;
-    final long = tr('看到第 {0} 集 / 共 {1} 集', [entry.episode, total]);
+    final finished = total > 0 && entry.episode >= total && entry.finished;
     return ProgressPoster(
       drama: drama,
-      width: width,
       focusNode: focusNode,
       progress: total > 0 ? entry.episode / total : 0,
-      caption: total > 0 && entry.episode >= total && entry.finished
-          ? tr('已看完')
-          : total > 0 && labelFits(context, long, width)
-          ? long
-          : tr('看到第 {0} 集', [entry.episode]),
+      caption: finished ? tr('已看完') : tr('看到第 {0} 集', [entry.episode]),
+      longCaption: !finished && total > 0
+          ? tr('看到第 {0} 集 / 共 {1} 集', [entry.episode, total])
+          : null,
       tag: SourceSite.byId(drama.source).name,
       selected: selection?.contains(drama.id),
       onTap: selection == null

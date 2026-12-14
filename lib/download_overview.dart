@@ -7,25 +7,17 @@ import 'local_store.dart';
 import 'models.dart';
 
 class DownloadOverview extends ChangeNotifier {
-  DownloadOverview(
-    this.repository,
-    this.store, {
-    this.interval = _interval,
-    this.idleInterval = _idleInterval,
-  }) {
+  DownloadOverview(this.repository, this.store, {this.interval = _interval}) {
     store.addListener(_sync);
     repository.addDownloadListener(_onDownloadsChanged);
     _sync();
   }
 
   static const _interval = Duration(seconds: 2);
-  static const _idleInterval = Duration(seconds: 20);
   final AppRepository repository;
   final LocalStore store;
   final Duration interval;
-  final Duration idleInterval;
   Timer? _timer;
-  Duration? _period;
   int? _epoch;
   String? _sourcesKey;
   int _request = 0;
@@ -86,17 +78,12 @@ class DownloadOverview extends ChangeNotifier {
 
   void _updateTimer() {
     if (_shouldPoll) {
-      final period = active > 0 ? interval : idleInterval;
-      if (_timer != null && _period == period) return;
-      _timer?.cancel();
-      _period = period;
-      _timer = Timer.periodic(period, (_) {
+      _timer ??= Timer.periodic(interval, (_) {
         if (_inFlight == null) unawaited(refresh());
       });
     } else {
       _timer?.cancel();
       _timer = null;
-      _period = null;
     }
   }
 

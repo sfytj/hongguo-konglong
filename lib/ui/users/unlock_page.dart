@@ -5,7 +5,6 @@ import '../../local_store.dart';
 import '../app_scope.dart';
 import '../settings/backup_actions.dart';
 import '../settings/settings_rows.dart';
-import '../theme/dino.dart';
 import '../widgets/focus_ring.dart';
 import '../widgets/motion/motion_widgets.dart';
 import 'users_view.dart';
@@ -41,6 +40,7 @@ class _UnlockPageState extends State<UnlockPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final store = widget.store;
     final error = store.configurationError;
     return Scaffold(
@@ -62,13 +62,10 @@ class _UnlockPageState extends State<UnlockPage> {
                   EnterOnce(
                     id: 'logo',
                     played: _entered,
-                    child: const Center(child: DinoLogo(size: 100)),
-                  ),
-                  EnterOnce(
-                    id: 'wordmark',
-                    played: _entered,
-                    child: const Center(
-                      child: DinoWordmark(size: 30),
+                    child: Icon(
+                      Icons.play_circle_fill_rounded,
+                      color: theme.colorScheme.primary,
+                      size: 72,
                     ),
                   ),
                   EnterOnce(
@@ -169,8 +166,9 @@ class _Heading extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: theme.textTheme.headlineMedium?.copyWith(
+            style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 22,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),

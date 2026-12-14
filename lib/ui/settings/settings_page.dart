@@ -9,7 +9,8 @@ import '../../local_store.dart';
 import '../../resource_settings_editor.dart';
 import '../app_scope.dart';
 import '../shell/app_shell.dart';
-import '../theme/motion.dart';
+import '../shell/page_transition.dart';
+import '../../page_animation.dart';
 import '../users/users_view.dart';
 import '../widgets/bar_button.dart';
 import '../widgets/focus_ring.dart';
@@ -27,6 +28,7 @@ void openUsers(BuildContext context, LocalStore store) => openPage<void>(
       : Scaffold(
           appBar: AppBar(title: Text(SettingsGroup.users.label)),
           body: ListView(
+            dragStartBehavior: AppScope.dragStartOf(context),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               UsersView(
@@ -38,18 +40,18 @@ void openUsers(BuildContext context, LocalStore store) => openPage<void>(
         ),
 );
 
-Future<void> openProxySettings(BuildContext context, LocalStore store) =>
-    openPage<void>(context, (_) => _ProxySettingsPage(store: store));
+Future<void> openNetworkSettings(BuildContext context, LocalStore store) =>
+    openPage<void>(context, (_) => _NetworkSettingsPage(store: store));
 
-class _ProxySettingsPage extends StatefulWidget {
-  const _ProxySettingsPage({required this.store});
+class _NetworkSettingsPage extends StatefulWidget {
+  const _NetworkSettingsPage({required this.store});
   final LocalStore store;
 
   @override
-  State<_ProxySettingsPage> createState() => _ProxySettingsPageState();
+  State<_NetworkSettingsPage> createState() => _NetworkSettingsPageState();
 }
 
-class _ProxySettingsPageState extends State<_ProxySettingsPage> {
+class _NetworkSettingsPageState extends State<_NetworkSettingsPage> {
   ResourceSettingsEditor? _editor;
 
   @override
@@ -69,12 +71,13 @@ class _ProxySettingsPageState extends State<_ProxySettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(SettingsGroup.proxy.label)),
+    appBar: AppBar(title: Text(SettingsGroup.network.label)),
     body: ListView(
+      dragStartBehavior: AppScope.dragStartOf(context),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         SettingsSection(
-          group: SettingsGroup.proxy,
+          group: SettingsGroup.network,
           store: widget.store,
           editor: _editor!,
           open: (title, body) => _openFullPage(context, title, body),
@@ -153,22 +156,24 @@ class _SettingsPageState extends State<SettingsPage> {
             : store.themeColor.label,
         displayModes[platformDisplayMode(store.displayMode)],
       ].join(' · '),
-      SettingsGroup.playback => tr('倍速、清晰度、解码与手势'),
-      SettingsGroup.danmaku => tr('字号、颜色、显示区域与屏蔽词'),
-      SettingsGroup.bindings =>
-        Platform.isWindows || Platform.isMacOS
-            ? tr('老板键、播放器键位与鼠标控制')
-            : tr('播放器键位与鼠标控制'),
-      SettingsGroup.slacking =>
-        Platform.isWindows ? tr('老板键开关、小窗贴边隐藏') : tr('老板键开关'),
+      SettingsGroup.playback => tr('倍速、清晰度、比例与解码'),
+      SettingsGroup.danmaku => tr('字号、颜色、区域与屏蔽词'),
+      SettingsGroup.bindings => tr('播放器键位与鼠标控制'),
+      SettingsGroup.privacy =>
+        Platform.isWindows
+            ? tr('无痕浏览、封面模糊、老板键与贴边隐藏')
+            : Platform.isMacOS
+            ? tr('无痕浏览、封面模糊与老板键')
+            : scope.television
+            ? tr('无痕浏览')
+            : tr('无痕浏览、封面模糊'),
       SettingsGroup.download =>
-        Platform.isAndroid ? tr('默认画质、同时下载数量、自动导出') : tr('默认画质、VIP 集、同时下载数量'),
-      SettingsGroup.storage => tr('下载目录、清理缓存、删除全部数据'),
-      SettingsGroup.backup =>
+        Platform.isAndroid ? tr('画质、目录、并发与自动导出') : tr('画质、目录、VIP 集与并发'),
+      SettingsGroup.network => tr('代理、并发与站源规则'),
+      SettingsGroup.data =>
         scope.webDavSync?.configured == true
-            ? tr('WebDAV 已配置 · 导出与恢复备份')
-            : tr('WebDAV 云同步、导出与恢复备份'),
-      SettingsGroup.proxy => tr('连接方式、代理地址'),
+            ? tr('WebDAV 已配置 · 备份与清理')
+            : tr('WebDAV、备份与缓存清理'),
       SettingsGroup.users => tr('当前：{0}', [store.profile.name]),
       SettingsGroup.about =>
         scope.version.isEmpty
@@ -265,6 +270,7 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListenableBuilder(
         listenable: Listenable.merge([widget.store, ?scope.webDavSync]),
         builder: (context, _) => ListView(
+          dragStartBehavior: AppScope.dragStartOf(context),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             GroupCard(
@@ -287,9 +293,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _openGroup(SettingsGroup group) => openPage<void>(
     context,
-    (_) => Scaffold(
+    (context) => Scaffold(
       appBar: AppBar(title: Text(group.label)),
       body: ListView(
+        dragStartBehavior: AppScope.dragStartOf(context),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [_section(group)],
       ),
@@ -314,7 +321,7 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                width: 280,
+                width: television ? 280 : 202,
                 child: Focus(
                   canRequestFocus: false,
                   skipTraversal: true,
@@ -369,7 +376,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     tr('设置'),
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -401,6 +408,7 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.only(top: 4),
           child: SettingsGroupItem(
             key: ValueKey('settings-${group.name}'),
+            icon: group.icon,
             label: group.label,
             selected: group == _group,
             focusNode: _groupFocus[group.index],
@@ -415,13 +423,13 @@ class _SettingsPageState extends State<SettingsPage> {
     final subpage = _subpage;
     final top = television ? 27.0 : 20.0;
     final right = television ? televisionInset : 24.0;
-    final content = SingleChildScrollView(
+    Widget content(SettingsGroup group) => SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, 8, right, television ? 27 : 32),
       child: Align(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: _section(_group),
+          child: _section(group),
         ),
       ),
     );
@@ -432,17 +440,29 @@ class _SettingsPageState extends State<SettingsPage> {
           offstage: subpage != null,
           child: ExcludeFocus(
             excluding: subpage != null,
-            child: _PaneSwitcher(
-              duration: television ? Duration.zero : Motion.medium,
-              offset: const Offset(0, 0.02),
-              child: Column(
-                key: ValueKey(_group),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _DetailHeader(title: _group.label, top: top, right: right),
-                  Expanded(child: content),
-                ],
-              ),
+            child: AnimatedPageStack(
+              animation: television
+                  ? PageAnimation.none
+                  : PageAnimationScope.of(context),
+              keepAlive: false,
+              index: _group.index,
+              children: [
+                for (final group in SettingsGroup.values)
+                  Builder(
+                    builder: (_) => Column(
+                      key: ValueKey(group),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _DetailHeader(
+                          title: group.label,
+                          top: top,
+                          right: right,
+                        ),
+                        Expanded(child: content(group)),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -474,51 +494,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ],
     );
   }
-}
-
-class _PaneSwitcher extends StatelessWidget {
-  const _PaneSwitcher({
-    required this.duration,
-    required this.offset,
-    required this.child,
-  });
-
-  final Duration duration;
-  final Offset offset;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Motion.of(context, duration),
-    reverseDuration: Motion.of(context, Motion.short),
-    switchInCurve: Motion.enter,
-    switchOutCurve: Motion.exit,
-    layoutBuilder: (current, previous) => Stack(
-      fit: StackFit.expand,
-      children: [
-        for (final child in previous) _inert(child, true),
-        if (current != null) _inert(current, false),
-      ],
-    ),
-    transitionBuilder: (child, animation) => FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: Tween(begin: offset, end: Offset.zero).animate(animation),
-        child: child,
-      ),
-    ),
-    child: child,
-  );
-
-  // 新旧内容保持同一层级和同一 key，切换时不会重建内部状态
-  static Widget _inert(Widget child, bool inert) => ExcludeFocus(
-    key: child.key,
-    excluding: inert,
-    child: IgnorePointer(
-      ignoring: inert,
-      child: ExcludeSemantics(excluding: inert, child: child),
-    ),
-  );
 }
 
 class _DetailHeader extends StatelessWidget {
