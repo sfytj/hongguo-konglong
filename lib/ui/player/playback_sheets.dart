@@ -261,7 +261,7 @@ class PlaybackSettingsList extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final speed in playbackSpeeds)
+              for (final speed in playbackSpeedOptions(session.speed))
                 _Choice(
                   label: '${speed}x',
                   selected: speed == session.speed,

@@ -188,7 +188,10 @@ class SettingsSection extends StatelessWidget {
           ValueTile<double>(
             title: tr('默认倍速'),
             subtitle: tr('与播放器内设置同步'),
-            options: {for (final speed in playbackSpeeds) speed: '${speed}x'},
+            options: {
+              for (final speed in playbackSpeedOptions(preferences.speed))
+                speed: '${speed}x',
+            },
             value: preferences.speed,
             onChanged: (speed) =>
                 savePreferences(preferences.copyWith(speed: speed)),

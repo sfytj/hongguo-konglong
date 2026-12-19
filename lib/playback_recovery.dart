@@ -3,12 +3,15 @@ import 'models.dart';
 enum PlaybackRecoveryAction { alternative, refresh, stop }
 
 class PlaybackRecovery {
-  static const maxAttempts = 3;
+  static const maxAlternativeAttempts = 3;
+  static const maxAttempts = 5;
   int _attempts = 0;
+  int _alternatives = 0;
   bool _refreshed = false;
 
   void reset() {
     _attempts = 0;
+    _alternatives = 0;
     _refreshed = false;
   }
 
@@ -16,14 +19,19 @@ class PlaybackRecovery {
     if (_attempts >= maxAttempts) {
       return PlaybackRecoveryAction.stop;
     }
-    if (plan.hasAlternative) {
+    if (plan.hasAlternative && _alternatives < maxAlternativeAttempts) {
+      _alternatives++;
       _attempts++;
       return PlaybackRecoveryAction.alternative;
     }
     if (!_refreshed) {
-      _attempts++;
       _refreshed = true;
+      _attempts++;
       return PlaybackRecoveryAction.refresh;
+    }
+    if (plan.hasAlternative) {
+      _attempts++;
+      return PlaybackRecoveryAction.alternative;
     }
     return PlaybackRecoveryAction.stop;
   }
